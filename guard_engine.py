@@ -20,6 +20,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import sqlite3
@@ -100,18 +101,29 @@ class StateStore:
                 "INSERT INTO transactions "
                 "(tx_id, idempotency_key, status, request_json, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (tx_id, key, status.value, _dumps(request), now, now),
+                (tx_id, key, status.value, json.dumps(request, default=str), now, now),
             )
 
     def try_lock(self, tx_id: str) -> bool:
-        """Return True if this transaction now holds the key lock."""
+        """Return True if this transaction now holds the key lock.
+
+        The check and the claim are one statement: the row is only moved to LOCKED
+        if no other transaction with the same key is LOCKED or already SUCCESS. The
+        partial unique index stays as a second guard for the LOCKED case.
+        """
         try:
             with self._mutex, self._conn:
-                self._conn.execute(
-                    "UPDATE transactions SET status = ?, updated_at = ? WHERE tx_id = ?",
-                    (Status.LOCKED.value, _utc_now(), tx_id),
+                cur = self._conn.execute(
+                    "UPDATE transactions SET status = ?, updated_at = ? "
+                    "WHERE tx_id = ? AND NOT EXISTS ("
+                    "  SELECT 1 FROM transactions other "
+                    "  WHERE other.idempotency_key = transactions.idempotency_key "
+                    "  AND other.tx_id <> transactions.tx_id "
+                    "  AND other.status IN (?, ?))",
+                    (Status.LOCKED.value, _utc_now(), tx_id,
+                     Status.LOCKED.value, Status.SUCCESS.value),
                 )
-            return True
+            return cur.rowcount == 1
         except sqlite3.IntegrityError:
             # Another transaction holds the lock for this key.
             return False
@@ -289,7 +301,7 @@ def send_email(payload: Dict[str, Any]) -> Dict[str, Any]:
     time.sleep(0.02)
     if payload.get("simulate_failure"):
         raise ConnectionError("SMTP 421: service temporarily unavailable")
-    return {"delivered_to": payload["to"], "message_id": f"MSG-{abs(hash(payload['to'])) % 10**6}"}
+    return {"delivered_to": payload["to"], "message_id": "MSG-" + hashlib.sha1(payload["to"].encode()).hexdigest()[:6]}
 
 
 def crm_update(payload: Dict[str, Any]) -> Dict[str, Any]:
