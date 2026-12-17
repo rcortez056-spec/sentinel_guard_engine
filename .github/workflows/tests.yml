@@ -20,3 +20,5 @@ jobs:
         run: python -m unittest discover -s tests -t .
       - name: Run the demo
         run: python guard_engine.py
+      - name: Run the stress test
+        run: python stress_test.py
