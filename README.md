@@ -26,6 +26,14 @@ python guard_engine.py                      # demo: normal, duplicate, malformed
 python -m unittest discover -s tests -t .   # 22 tests
 ```
 
+## Stress test
+```bash
+python stress_test.py                          # 200 keys x 20 duplicate requests each
+python stress_test.py --keys 500 --threads 20  # larger run
+python stress_test.py --file                   # use a SQLite file instead of memory
+```
+Every thread sends the same request for a key at the same moment. The test passes only if each key's action ran exactly once and every other request was blocked. In a run on Dec 16, 2026, 10,000 requests (500 keys x 20 duplicates) gave 500 executions and 9,500 blocked; a file-backed run of 6,000 requests (300 keys) gave the same result. It uses threads on one machine, so it says nothing about several servers sharing one database.
+
 ## Honest limits
 - **One machine, one SQLite file.** The lock is a database row, so it is only as shared as that file. It does not coordinate across servers.
 - **A crash during EXECUTE leaves the key locked.** There is no lock expiry or recovery, so a person has to clear that transaction before the key can be used again.
