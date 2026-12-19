@@ -43,6 +43,6 @@ Every thread sends the same request for a key at the same moment. The test passe
 - **The browser demo is scripted.** It is not connected to this Python code.
 
 ## Live Demo
-https://sentinel-1-ramon.netlify.app/: scripted scenarios in the browser, no live API calls.
+https://rcortez056-spec.github.io/sentinel_guard_engine/: scripted scenarios in the browser, no live API calls.
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Ramon%20Cortez-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/ramon-cortez-a227a2112)
